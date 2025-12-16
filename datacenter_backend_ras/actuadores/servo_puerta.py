@@ -5,28 +5,19 @@ class ServoDoor:
     def __init__(self, pin=18):
         self.pin = pin
         self.status = "CLOSED"
-        self.is_moving = False
         
         GPIO.setup(self.pin, GPIO.OUT)
         self.pwm = GPIO.PWM(self.pin, 50)
-        self.pwm.start(0)  # Iniciar en 0 para evitar movimiento
-        
-        # Mover a posición de cerrado (0 grados) y detener PWM
-        duty = 2.5  # 0 grados
-        self.pwm.ChangeDutyCycle(duty)
-        time.sleep(0.5)
-        self.pwm.ChangeDutyCycle(0)  # Detener señal PWM para evitar temblor
+        self.pwm.start(0)
         
         print(f"[SERVO] Servo inicializado en pin {self.pin} - Posición: CERRADA")
     
     def move(self, angle):
         """Mueve el servo al ángulo especificado"""
-        self.is_moving = True
-        duty = 2.5 + (angle / 18)
+        duty = 2 + (angle / 18)
         self.pwm.ChangeDutyCycle(duty)
-        time.sleep(0.5)
+        time.sleep(0.6)
         self.pwm.ChangeDutyCycle(0)
-        self.is_moving = False
     
     def open(self):
         """Abre la puerta (90 grados)"""
@@ -49,15 +40,12 @@ class ServoDoor:
         return False
     
     def get_status(self):
-        """Retorna el estado actual de la puerta"""
         return self.status
     
     def is_open(self):
-        """Verifica si la puerta está abierta"""
         return self.status == "OPEN"
     
     def is_closed(self):
-        """Verifica si la puerta está cerrada"""
         return self.status == "CLOSED"
     
     def cleanup(self):
