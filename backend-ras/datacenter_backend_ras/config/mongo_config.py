@@ -10,11 +10,11 @@ class MongoDBManager:
         self.uri = os.getenv("MONGODB_URI")
         self.db_name = os.getenv("MONGODB_DB")
         
-        self.ACCES_COLECCION = os.getenv("ACCES_COLECCION")
+        self.ACCESS_COLECCION = os.getenv("ACCESS_COLECCION")
         self.STATUS_COLECTION = os.getenv("STATUS_COLECTION")
         self.EVENTS_COLECTION = os.getenv("EVENTS_COLECTION")
         self.FAN_COLECTION = os.getenv("FAN_COLECTION")
-        self.HUMIDITY_COLECTION = os.getenv("HUMEDITY_COLECCION")
+        self.HUMIDITY_COLECTION = os.getenv("HUMEDITY_COLECCION")  # Nota: typo en .env pero mantenemos compatibilidad
         self.TEMPERATURE_COLECTION = os.getenv("TEMPERATURE_COLECTION")
         self.INTRUSION_COLECTION = os.getenv("INTRUSION_COLECCION")
         
@@ -38,10 +38,23 @@ class MongoDBManager:
             print("[MongoDB] Conexión cerrada")
     
     def save_temperature(self, temperature):
+        """
+        Guarda temperatura en MongoDB
+        IMPORTANTE: Valida que temperature NO sea None antes de guardar
+        """
+        if not self.TEMPERATURE_COLECTION:
+            print("[MongoDB] Error: TEMPERATURE_COLECTION no está configurada en .env")
+            return False
+        
+        # VALIDACIÓN CRÍTICA: No guardar si es None
+        if temperature is None:
+            print("[MongoDB] Error: Intento de guardar temperatura None - RECHAZADO")
+            return False
+        
         try:
             self.db[self.TEMPERATURE_COLECTION].insert_one({
                 "timestamp": datetime.now(),
-                "temperature": temperature,
+                "temperature": float(temperature),  # Convertir a float por seguridad
                 "unit": "celsius"
             })
             return True
@@ -50,10 +63,23 @@ class MongoDBManager:
             return False
     
     def save_humidity(self, humidity):
+        """
+        Guarda humedad en MongoDB
+        IMPORTANTE: Valida que humidity NO sea None antes de guardar
+        """
+        if not self.HUMIDITY_COLECTION:
+            print("[MongoDB] Error: HUMIDITY_COLECTION no está configurada en .env")
+            return False
+        
+        # VALIDACIÓN CRÍTICA: No guardar si es None
+        if humidity is None:
+            print("[MongoDB] Error: Intento de guardar humedad None - RECHAZADO")
+            return False
+        
         try:
             self.db[self.HUMIDITY_COLECTION].insert_one({
                 "timestamp": datetime.now(),
-                "humidity": humidity,
+                "humidity": float(humidity),  # Convertir a float por seguridad
                 "unit": "percent"
             })
             return True
@@ -63,7 +89,7 @@ class MongoDBManager:
     
     def save_door_opened(self):
         try:
-            self.db[self.ACCES_COLECCION].insert_one({
+            self.db[self.ACCESS_COLECCION].insert_one({
                 "timestamp": datetime.now(),
                 "action": "door_opened"
             })
@@ -74,13 +100,13 @@ class MongoDBManager:
     
     def update_door_closed(self):
         try:
-            last_access = self.db[self.ACCES_COLECCION].find_one(
+            last_access = self.db[self.ACCESS_COLECCION].find_one(
                 {"action": "door_opened"},
                 sort=[("timestamp", -1)]
             )
             if last_access:
                 duration = (datetime.now() - last_access["timestamp"]).total_seconds()
-                self.db[self.ACCES_COLECCION].update_one(
+                self.db[self.ACCESS_COLECCION].update_one(
                     {"_id": last_access["_id"]},
                     {"$set": {
                         "closed_at": datetime.now(),
@@ -108,7 +134,7 @@ class MongoDBManager:
     
     def save_intrusion(self, door_status, motion_detected, alarm_activated):
         try:
-            self.db[self.INTRUSION_COLECTION].insert_one({
+            self.db[self.INTRUSION_COLECCION].insert_one({
                 "timestamp": datetime.now(),
                 "door_status": door_status,
                 "motion_detected": motion_detected,
@@ -120,11 +146,19 @@ class MongoDBManager:
             return False
     
     def save_fan_log(self, start_time, temperature, duration):
+        """
+        Guarda log del ventilador
+        Valida que temperature NO sea None
+        """
+        if temperature is None:
+            print("[MongoDB] Advertencia: Intento de guardar fan_log con temperatura None - usando valor por defecto")
+            temperature = 0.0
+        
         try:
             self.db[self.FAN_COLECTION].insert_one({
                 "timestamp": start_time,
                 "action": "fan_activated",
-                "temperature": temperature,
+                "temperature": float(temperature),
                 "duration_seconds": int(duration),
                 "deactivated_at": datetime.now()
             })
@@ -134,7 +168,20 @@ class MongoDBManager:
             return False
     
     def update_system_status(self, status_data):
+        """
+        Actualiza el estado general del sistema
+        Valida que temperature y humidity NO sean None
+        """
+        # Validar campos críticos
+        if status_data.get("temperature") is None or status_data.get("humidity") is None:
+            print("[MongoDB] Error: Intento de actualizar system_status con valores None - RECHAZADO")
+            return False
+        
         try:
+            # Asegurar que los valores sean float
+            status_data["temperature"] = float(status_data["temperature"])
+            status_data["humidity"] = float(status_data["humidity"])
+            
             self.db[self.STATUS_COLECTION].update_one(
                 {"_id": "current"},
                 {"$set": status_data},

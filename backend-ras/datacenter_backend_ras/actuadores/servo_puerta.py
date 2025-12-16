@@ -9,9 +9,15 @@ class ServoDoor:
         
         GPIO.setup(self.pin, GPIO.OUT)
         self.pwm = GPIO.PWM(self.pin, 50)
-        self.pwm.start(2.5)
+        self.pwm.start(0)  # Iniciar en 0 para evitar movimiento
         
-        print(f"[SERVO] Servo inicializado en pin {self.pin}")
+        # Mover a posición de cerrado (0 grados) y detener PWM
+        duty = 2.5  # 0 grados
+        self.pwm.ChangeDutyCycle(duty)
+        time.sleep(0.5)
+        self.pwm.ChangeDutyCycle(0)  # Detener señal PWM para evitar temblor
+        
+        print(f"[SERVO] Servo inicializado en pin {self.pin} - Posición: CERRADA")
     
     def move(self, angle):
         """Mueve el servo al ángulo especificado"""
